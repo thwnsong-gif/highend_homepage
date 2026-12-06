@@ -27,6 +27,12 @@
     .tab-btn { transition: color 0.2s ease, border-color 0.2s ease; }
     .tab-btn.active { color: #1E2A52; border-color: #EBBA2D; }
     .tab-btn:not(.active) { color: #8B99C0; border-color: transparent; }
+    .range-btn { color:#8B99C0; transition: background-color 0.2s ease, color 0.2s ease, transform 0.15s ease; }
+    .range-btn:hover { color:#1E2A52; background:#E8ECF4; }
+    .range-btn:focus { outline:none; box-shadow: 0 0 0 2px #C5CCE0; }
+    .range-btn:active { transform: scale(0.96); }
+    .range-btn.active { background:#1E2A52; color:#fff; }
+    .stat-bar { transform-origin: left; transition: transform 0.4s ease; }
     .btn-primary { background:#1E2A52; }
     .btn-primary:hover { background:#2B3D6B; transform: scale(1.02); }
     .btn-primary:focus { outline:none; box-shadow: 0 0 0 2px #EBBA2D; }
@@ -57,17 +63,62 @@
     </header>
 
     <nav class="bg-white border-b border-navy-100 sticky top-0 z-10">
-      <div class="max-w-5xl mx-auto px-4 sm:px-6 flex gap-6">
+      <div class="max-w-5xl mx-auto px-4 sm:px-6 flex gap-6 overflow-x-auto whitespace-nowrap">
         <button data-tab="schedule" class="tab-btn active px-1 py-4 text-sm font-bold border-b-2">시간표 관리</button>
         <button data-tab="results" class="tab-btn px-1 py-4 text-sm font-bold border-b-2">대입결과 관리</button>
         <button data-tab="naesin" class="tab-btn px-1 py-4 text-sm font-bold border-b-2">내신결과 관리</button>
         <button data-tab="notices" class="tab-btn px-1 py-4 text-sm font-bold border-b-2">공지사항 관리</button>
         <button data-tab="teachers" class="tab-btn px-1 py-4 text-sm font-bold border-b-2">강사 관리</button>
         <button data-tab="facilities" class="tab-btn px-1 py-4 text-sm font-bold border-b-2">시설 사진 관리</button>
+        <button data-tab="stats" class="tab-btn px-1 py-4 text-sm font-bold border-b-2">방문 통계</button>
       </div>
     </nav>
 
     <main class="max-w-5xl mx-auto px-4 sm:px-6 py-10">
+
+      <!-- ============ 방문 통계 ============ -->
+      <section id="panel-stats" class="tab-panel hidden">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+          <div>
+            <h2 class="text-base font-bold text-navy-500">상단 메뉴 클릭 통계</h2>
+            <p class="text-xs text-navy-300 mt-1">홈페이지 상단 메뉴를 누른 기록입니다. 관리자 PC(로컬)에서 누른 건 집계되지 않습니다.</p>
+          </div>
+          <div id="stats-range" class="flex gap-1 bg-white border border-navy-50 rounded-lg p-1">
+            <button data-days="1" class="range-btn px-3 py-1.5 rounded-md text-xs font-bold">오늘</button>
+            <button data-days="7" class="range-btn px-3 py-1.5 rounded-md text-xs font-bold">7일</button>
+            <button data-days="30" class="range-btn px-3 py-1.5 rounded-md text-xs font-bold">30일</button>
+            <button data-days="0" class="range-btn px-3 py-1.5 rounded-md text-xs font-bold">전체</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-3 mb-6">
+          <div class="bg-white rounded-2xl border border-navy-50 p-5">
+            <p class="text-xs font-bold text-navy-300">메뉴를 누른 방문</p>
+            <p id="stat-visits" class="text-2xl font-black text-navy-500 mt-1">-</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-navy-50 p-5">
+            <p class="text-xs font-bold text-navy-300">전체 클릭</p>
+            <p id="stat-clicks" class="text-2xl font-black text-navy-500 mt-1">-</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-navy-50 p-5">
+            <p class="text-xs font-bold text-navy-300">모바일 비율</p>
+            <p id="stat-mobile" class="text-2xl font-black text-navy-500 mt-1">-</p>
+          </div>
+        </div>
+
+        <div class="grid md:grid-cols-2 gap-4">
+          <div class="bg-white rounded-2xl border border-navy-50 p-6">
+            <h3 class="text-sm font-bold text-navy-500">처음 들어와서 가장 먼저 누른 메뉴</h3>
+            <p class="text-xs text-navy-300 mt-1 mb-4">방문 한 번당 첫 클릭 1개만 셉니다.</p>
+            <div id="stats-first" class="space-y-3"></div>
+          </div>
+          <div class="bg-white rounded-2xl border border-navy-50 p-6">
+            <h3 class="text-sm font-bold text-navy-500">전체 메뉴 클릭</h3>
+            <p class="text-xs text-navy-300 mt-1 mb-4">방문 중 누른 모든 클릭입니다. 하위 메뉴는 아래에 작게 표시됩니다.</p>
+            <div id="stats-all" class="space-y-3"></div>
+          </div>
+        </div>
+      </section>
 
       <!-- ============ 시간표 관리 ============ -->
       <section id="panel-schedule" class="tab-panel">
@@ -341,6 +392,82 @@
       loadNotices();
       loadTeachers();
       loadFacilities();
+      initNavStats();
+    }
+
+    // ================= 방문 통계 =================
+    const NAV_TAB_ORDER = ['학원소개','강사소개','시간표','입시결과','공지사항','오시는길','상담 문의','홈'];
+
+    function initNavStats() {
+      document.querySelectorAll('.range-btn').forEach(btn => {
+        btn.addEventListener('click', () => loadNavStats(Number(btn.dataset.days)));
+      });
+      loadNavStats(7);
+    }
+
+    async function loadNavStats(days) {
+      document.querySelectorAll('.range-btn').forEach(b => b.classList.toggle('active', Number(b.dataset.days) === days));
+      let since = new Date(0);
+      if (days > 0) {
+        since = new Date();
+        since.setHours(0, 0, 0, 0);
+        since.setDate(since.getDate() - (days - 1));
+      }
+      const { data, error } = await sb.rpc('nav_click_summary', { since: since.toISOString() });
+      const firstEl = document.getElementById('stats-first');
+      const allEl = document.getElementById('stats-all');
+      if (error) {
+        const msg = `<p class="text-sm text-red-600">불러오기 실패: ${escapeStat(error.message)}<br><span class="text-xs text-navy-300">Supabase SQL Editor에서 supabase_add_nav_clicks.sql 을 실행했는지 확인해 주세요.</span></p>`;
+        firstEl.innerHTML = msg; allEl.innerHTML = '';
+        ['stat-visits','stat-clicks','stat-mobile'].forEach(id => document.getElementById(id).textContent = '-');
+        return;
+      }
+
+      const tabs = {};
+      let clicks = 0, visits = 0, mobile = 0;
+      (data || []).forEach(r => {
+        const c = Number(r.clicks), f = Number(r.first_clicks);
+        const t = tabs[r.tab] || (tabs[r.tab] = { clicks: 0, first: 0, subs: {} });
+        t.clicks += c; t.first += f;
+        if (r.sub_item) t.subs[r.sub_item] = (t.subs[r.sub_item] || 0) + c;
+        clicks += c; visits += f;
+        if (r.device === 'mobile') mobile += c;
+      });
+
+      document.getElementById('stat-visits').textContent = visits.toLocaleString();
+      document.getElementById('stat-clicks').textContent = clicks.toLocaleString();
+      document.getElementById('stat-mobile').textContent = clicks ? Math.round(mobile / clicks * 100) + '%' : '-';
+
+      const names = Object.keys(tabs).sort((a, b) => NAV_TAB_ORDER.indexOf(a) - NAV_TAB_ORDER.indexOf(b));
+      firstEl.innerHTML = renderStatBars(names.map(n => ({ name: n, value: tabs[n].first })), visits, false);
+      allEl.innerHTML = renderStatBars(names.map(n => ({ name: n, value: tabs[n].clicks, subs: tabs[n].subs })), clicks, true);
+    }
+
+    function renderStatBars(items, total, showSubs) {
+      items = items.filter(i => i.value > 0).sort((a, b) => b.value - a.value);
+      if (!items.length) return '<p class="text-sm text-navy-300">아직 기록이 없습니다.</p>';
+      const max = items[0].value;
+      return items.map((i, idx) => {
+        const pct = total ? Math.round(i.value / total * 100) : 0;
+        const subs = showSubs && i.subs && Object.keys(i.subs).length
+          ? `<p class="text-[11px] text-navy-300 mt-1">${Object.entries(i.subs).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${escapeStat(k)} ${v}`).join(' · ')}</p>`
+          : '';
+        return `
+          <div>
+            <div class="flex items-baseline justify-between text-sm mb-1">
+              <span class="font-bold text-navy-500">${escapeStat(i.name)}</span>
+              <span class="text-navy-400"><b class="text-navy-500">${i.value.toLocaleString()}</b> <span class="text-xs">(${pct}%)</span></span>
+            </div>
+            <div class="h-2.5 rounded-full bg-navy-50 overflow-hidden">
+              <div class="stat-bar h-full rounded-full ${idx === 0 ? 'bg-gold-300' : 'bg-navy-300'}" style="transform: scaleX(${i.value / max})"></div>
+            </div>
+            ${subs}
+          </div>`;
+      }).join('');
+    }
+
+    function escapeStat(s) {
+      return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
     }
 
     // ================= 시간표 =================
