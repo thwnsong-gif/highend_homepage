@@ -34,6 +34,7 @@ CREATE POLICY "admin read nav_clicks" ON nav_clicks
 CREATE OR REPLACE FUNCTION nav_click_summary(since TIMESTAMP WITH TIME ZONE)
 RETURNS TABLE (tab TEXT, sub_item TEXT, device TEXT, clicks BIGINT, first_clicks BIGINT)
 LANGUAGE sql STABLE SECURITY INVOKER
+SET search_path = public
 AS $$
   SELECT tab, sub_item, device,
          COUNT(*) AS clicks,
